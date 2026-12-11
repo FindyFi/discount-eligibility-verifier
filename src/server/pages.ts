@@ -8,9 +8,13 @@ export function fillPublicUrl(publicUrl: string): MiddlewareHandler {
   return async (c, next) => {
     await next();
     if (!c.res.ok || !c.res.headers.get('content-type')?.startsWith('text/html')) return;
-    const html = await c.res.text();
-    const headers = new Headers(c.res.headers);
-    headers.delete('content-length');
-    c.res = new Response(html.replaceAll(PUBLIC_URL_PLACEHOLDER, publicUrl), { status: c.res.status, headers });
+    const original = c.res;
+    const html = (await original.text()).replaceAll(PUBLIC_URL_PLACEHOLDER, publicUrl);
+    const headers = new Headers(original.headers);
+    headers.set('content-length', String(Buffer.byteLength(html)));
+    // Assigning c.res copies the previous response's headers onto the new one, Content-Length included, and Node
+    // would then cut the longer page short. Clearing it first keeps only the headers given here.
+    c.res = undefined;
+    c.res = new Response(html, { status: original.status, headers });
   };
 }

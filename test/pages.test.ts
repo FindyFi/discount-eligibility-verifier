@@ -19,6 +19,10 @@ describe('site pages', () => {
       expect(html).toMatch(/<meta property="og:title" content="[^"]+">/);
       expect(html).toMatch(/<meta property="og:description" content="[^"]+">/);
       expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
+      expect(html.trimEnd()).toMatch(/<\/html>$/);
+      // The placeholder is shorter than the URL: a stale Content-Length would cut the page short in Node.
+      const length = res.headers.get('content-length');
+      if (length !== null) expect(Number(length)).toBe(Buffer.byteLength(html));
     });
   }
 
