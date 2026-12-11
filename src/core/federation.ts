@@ -74,15 +74,21 @@ export class FederationResolver {
     return this.anchors.has(entityId);
   }
 
-  async resolve(entityId: string): Promise<TrustChainResult> {
-    const cached = this.cache.get(entityId);
+  /**
+   * Resolves a trust chain from entityId to a configured trust anchor. With `anchors`, only those configured
+   * anchors count, e.g. the anchors trusted for one credential type.
+   */
+  async resolve(entityId: string, anchors?: string[]): Promise<TrustChainResult> {
+    const allowed = anchors ? new Set(anchors.filter((a) => this.anchors.has(a))) : new Set(this.anchors.keys());
+    const cacheKey = anchors ? `${entityId} ${[...allowed].sort().join(' ')}` : entityId;
+    const cached = this.cache.get(cacheKey);
     if (cached && cached.until > nowSeconds()) return cached.result;
 
-    const result = await this.resolveUncached(entityId);
+    const result = await this.resolveUncached(entityId, allowed);
     const ttl = this.opts.cacheTtlSeconds ?? 3600;
     // Successful chains are cached until the earliest statement expiry; failures briefly, so fixes in the registry show up quickly.
     const until = result.ok ? Math.min(result.expiresAt, nowSeconds() + ttl) : nowSeconds() + (result.transient ? 10 : 60);
-    this.cache.set(entityId, { result, until });
+    this.cache.set(cacheKey, { result, until });
     return result;
   }
 
@@ -90,7 +96,7 @@ export class FederationResolver {
     this.cache.clear();
   }
 
-  private async resolveUncached(entityId: string): Promise<TrustChainResult> {
+  private async resolveUncached(entityId: string, allowed: Set<string>): Promise<TrustChainResult> {
     const errors: string[] = [];
     let transient = false;
     if (!isHttpsUrl(entityId)) {
@@ -98,7 +104,7 @@ export class FederationResolver {
     }
     try {
       const leaf = await this.fetchEntityConfiguration(entityId);
-      const paths = await this.climb(leaf, 0, new Set([entityId]), errors);
+      const paths = await this.climb(leaf, 0, new Set([entityId]), allowed, errors);
       if (paths) {
         const chain = [leaf, ...paths];
         const metadata = resolveMetadata(chain);
@@ -114,18 +120,22 @@ export class FederationResolver {
   }
 
   /** Returns [subordinate statement, ..., trust anchor configuration] or undefined when no hint leads to an anchor. */
-  private async climb(subject: EntityStatement, depth: number, visited: Set<string>, errors: string[]): Promise<EntityStatement[] | undefined> {
+  private async climb(subject: EntityStatement, depth: number, visited: Set<string>, allowed: Set<string>, errors: string[]): Promise<EntityStatement[] | undefined> {
     const hints = Array.isArray(subject.authority_hints) ? subject.authority_hints.filter((h) => typeof h === 'string') : [];
     if (hints.length === 0) {
       errors.push(`${subject.sub}: entity configuration has no authority_hints`);
       return undefined;
     }
-    // Prefer hints that are configured trust anchors.
-    hints.sort((a, b) => Number(this.anchors.has(b)) - Number(this.anchors.has(a)));
+    // Prefer hints that are accepted trust anchors.
+    hints.sort((a, b) => Number(allowed.has(b)) - Number(allowed.has(a)));
 
     for (const hint of hints) {
       if (visited.has(hint)) continue;
-      const isAnchor = this.anchors.has(hint);
+      if (this.anchors.has(hint) && !allowed.has(hint)) {
+        errors.push(`${subject.sub}: ${hint} is a trust anchor, but not one accepted for this credential type`);
+        continue;
+      }
+      const isAnchor = allowed.has(hint);
       if (!isAnchor && depth >= (this.opts.maxPathLength ?? 3)) {
         errors.push(`${subject.sub}: path length limit reached at ${hint}`);
         continue;
@@ -138,7 +148,7 @@ export class FederationResolver {
         await this.verifyStatement(subject.jwt!, statement.jwks, `entity configuration of ${subject.sub} against keys in ${hint}'s subordinate statement`);
 
         if (isAnchor) return [statement, superior];
-        const rest = await this.climb(superior, depth + 1, new Set([...visited, hint]), errors);
+        const rest = await this.climb(superior, depth + 1, new Set([...visited, hint]), allowed, errors);
         if (rest) return [statement, ...rest];
       } catch (e) {
         if (e instanceof TransientError) throw e;

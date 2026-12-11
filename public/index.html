@@ -35,7 +35,7 @@
 <div class="hero">
   <p class="eyebrow">Live demo</p>
   <h1>Prove you qualify for a discount, straight from your wallet</h1>
-  <p class="lede">The verifier checks pensioner and student credentials presented from EUDI-compatible wallets over OpenID4VP. It trusts issuers through OpenID Federation and asks only for what the discount needs: no name and no date of birth.</p>
+  <p class="lede">The verifier checks pensioner and student credentials and the European Disability Card, presented from EUDI-compatible wallets over OpenID4VP. It trusts issuers through OpenID Federation and asks only for what the discount needs: no name and no date of birth.</p>
   <div class="actions">
     <a class="button primary" href="#demo">Try it now</a>
     <a class="button" href="integration.html">Add it to your service</a>
@@ -109,7 +109,7 @@
       </div>
       <div class="card">
         <h3>Validity</h3>
-        <p>The credential must be valid now. A rule can also require a date claim, such as a student card's <code>expiry_date</code>, still to be in the future.</p>
+        <p>The credential must be valid now and not revoked in its issuer's status list. A rule can also require a date claim, such as a student card's <code>expiry_date</code>, still to be in the future.</p>
       </div>
       <div class="card">
         <h3>Eligibility rule</h3>

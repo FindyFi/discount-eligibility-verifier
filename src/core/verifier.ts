@@ -5,8 +5,9 @@ import { DidResolutionError, didDocumentKeys, resolveDidWeb } from './did-web.js
 import { FederationResolver, type TrustAnchorConfig } from './federation.js';
 import { resolveIssuerKeys } from './issuer-keys.js';
 import { verifyKeyBinding } from './keybinding.js';
-import { claimsOfInterest, evaluatePolicy, findPolicy, getClaim, type CredentialTypePolicy } from './policy.js';
+import { claimsOfInterest, evaluatePolicy, getClaim, type CredentialTypePolicy, type PolicyOutcome } from './policy.js';
 import { parseSdJwt, reconstructClaims, type ParsedSdJwt } from './sdjwt.js';
+import { describeStatus, STATUS_VALID, StatusListChecker, StatusListError } from './status-list.js';
 import { isHttpsUrl, isObject, TransientError, verifyWithJwks, type Fetcher, type Json } from './util.js';
 
 export interface VerifierConfig {
@@ -19,7 +20,7 @@ export interface VerifierConfig {
   allowedAlgs?: string[];
   /** Accept signing keys from /.well-known/jwt-vc-issuer of a federation-trusted issuer. Default true. */
   allowJwtVcIssuerMetadata?: boolean;
-  /** What to do with credentials carrying a `status` claim until status lists are supported. Default "reject". */
+  /** What to do with a `status` claim that uses a mechanism other than a Token Status List. Default "reject". */
   unsupportedStatus?: 'reject' | 'accept';
   keyBindingMaxAgeSeconds?: number;
   /**
@@ -87,14 +88,26 @@ class CheckFailed extends Error {
 export class Verifier {
   readonly federation: FederationResolver;
   private readonly algs: string[];
+  private readonly statusLists: StatusListChecker;
 
   constructor(readonly config: VerifierConfig) {
     this.algs = config.allowedAlgs ?? DEFAULT_ALGS;
+    // Anchors named by credential types are trusted for those types only (see trustAnchorsFor).
+    const anchors = [...config.trustAnchors];
+    for (const id of config.credentialTypes.flatMap((p) => p.trustAnchors ?? [])) {
+      if (!anchors.some((a) => a.entityId === id)) anchors.push({ entityId: id });
+    }
     this.federation = new FederationResolver({
-      trustAnchors: config.trustAnchors,
+      trustAnchors: anchors,
       fetch: config.fetch,
       clockSkewSeconds: config.clockSkewSeconds,
     });
+    this.statusLists = new StatusListChecker({ fetch: config.fetch ?? ((u, i) => fetch(u, i)), allowedAlgs: this.algs, clockSkewSeconds: config.clockSkewSeconds });
+  }
+
+  /** The trust anchors whose federation may issue credentials of this type. */
+  trustAnchorsFor(policy: CredentialTypePolicy): string[] {
+    return policy.trustAnchors ?? this.config.trustAnchors.map((a) => a.entityId);
   }
 
   async verify(presentation: string, exp: VerificationExpectations = {}): Promise<VerificationResult> {
@@ -124,11 +137,13 @@ export class Verifier {
 
       // 2. Credential type
       const candidates = exp.acceptedTypes ? this.config.credentialTypes.filter((p) => exp.acceptedTypes!.includes(p.id)) : this.config.credentialTypes;
-      const policy = findPolicy(candidates, payload.vct);
-      if (!policy) throw new CheckFailed('credential_type', `Credential type ${JSON.stringify(payload.vct)} is not accepted here`);
+      // Several types may share a vct with different rules (e.g. a disability card with or without the letter A).
+      let matching = candidates.filter((p) => typeof payload.vct === 'string' && p.vct.includes(payload.vct));
+      if (matching.length === 0) throw new CheckFailed('credential_type', `Credential type ${JSON.stringify(payload.vct)} is not accepted here`);
+      let policy = matching[0]!;
       result.credentialType = policy.id;
       result.label = policy.label;
-      pass('credential_type', `${policy.id} (${String(payload.vct)})`);
+      pass('credential_type', `${matching.map((p) => p.id).join(' or ')} (${String(payload.vct)})`);
 
       // 3. Validity period
       if (payload.exp !== undefined) {
@@ -179,8 +194,10 @@ export class Verifier {
         if (!isHttpsUrl(iss)) {
           throw new CheckFailed('issuer_trust', `Issuer ${JSON.stringify(iss)} is not an https entity identifier, so it cannot be checked against the federation${typeof iss === 'string' && iss.startsWith('did:') ? ' and is not a configured trusted did:web issuer' : ''}`);
         }
-        const chain = await this.federation.resolve(iss);
+        const anchors = [...new Set(matching.flatMap((p) => this.trustAnchorsFor(p)))];
+        const chain = await this.federation.resolve(iss, anchors);
         if (!chain.ok) throw new CheckFailed('issuer_trust', `Issuer is not trusted: ${chain.errors.join('; ')}`, chain.transient);
+        matching = matching.filter((p) => this.trustAnchorsFor(p).includes(chain.trustAnchor));
         const fe = isObject(chain.metadata.federation_entity) ? chain.metadata.federation_entity : {};
         result.issuer = {
           entityId: iss,
@@ -219,15 +236,33 @@ export class Verifier {
       pass('disclosures', `${parsed.disclosures.length} disclosure(s) match the signed digests`);
 
       // 8. Status
-      if (payload.status !== undefined) {
-        if ((this.config.unsupportedStatus ?? 'reject') === 'reject') throw new CheckFailed('status', 'Credential has a status reference, but status list checking is not supported yet');
+      if (isObject(payload.status) && payload.status.status_list !== undefined) {
+        let status: number;
+        try {
+          status = await this.statusLists.check(String(iss), payload.status.status_list, keySets, nowS);
+        } catch (e) {
+          if (e instanceof StatusListError || e instanceof TransientError) throw new CheckFailed('status', e.message, e instanceof TransientError);
+          throw new CheckFailed('status', `Status list cannot be read: ${(e as Error).message}`);
+        }
+        if (status !== STATUS_VALID) throw new CheckFailed('status', `Credential has been ${describeStatus(status)} by its issuer`);
+        pass('status', 'Not revoked, according to the issuer\'s status list');
+      } else if (payload.status !== undefined) {
+        if ((this.config.unsupportedStatus ?? 'reject') === 'reject') throw new CheckFailed('status', 'Credential has a status reference of a kind this verifier does not support');
         checks.set('status', { id: 'status', ok: null, message: 'Status reference present but not checked (configured to accept)' });
       } else {
         pass('status', 'Credential is not revocable');
       }
 
-      // 9. Eligibility
-      const outcome = evaluatePolicy(policy, claims, now.getTime(), tz);
+      // 9. Eligibility: the first matching type whose rules the claims meet; otherwise report the first.
+      let outcome: PolicyOutcome | undefined;
+      for (const p of matching) {
+        const o = evaluatePolicy(p, claims, now.getTime(), tz);
+        if (!outcome || o.ok) [policy, outcome] = [p, o];
+        if (o.ok) break;
+      }
+      result.credentialType = policy.id;
+      result.label = policy.label;
+      outcome = outcome!;
       for (const path of claimsOfInterest(policy)) {
         const v = getClaim(claims, path);
         if (v !== undefined) result.claims[path] = v;

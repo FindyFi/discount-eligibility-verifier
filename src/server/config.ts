@@ -125,6 +125,13 @@ export async function normalizeConfig(raw: Record<string, any>, baseDir = proces
   else {
     for (const p of credentialTypes) {
       if (!p?.id || !Array.isArray(p.vct) || p.vct.length === 0) errors.push(`credential type ${JSON.stringify(p?.id)} needs an id and a vct list`);
+      if (p?.trustAnchors !== undefined && (!Array.isArray(p.trustAnchors) || p.trustAnchors.length === 0 || !p.trustAnchors.every((a: unknown) => typeof a === 'string' && /^https:\/\//.test(a)))) {
+        errors.push(`credential type ${JSON.stringify(p?.id)}: trustAnchors must be a non-empty list of https entity identifiers`);
+      }
+    }
+    const ids = credentialTypes.map((p: { id?: string }) => p?.id);
+    for (const t of Array.isArray(raw.kiosk?.acceptedTypes) ? raw.kiosk.acceptedTypes : []) {
+      if (!ids.includes(t)) errors.push(`kiosk.acceptedTypes: unknown credential type ${JSON.stringify(t)}; available: ${ids.join(', ')}`);
     }
   }
 

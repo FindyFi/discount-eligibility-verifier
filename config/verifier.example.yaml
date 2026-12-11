@@ -7,6 +7,8 @@ publicUrl: ${PUBLIC_URL:-http://localhost:8374}
 port: 8374
 
 # OpenID Federation trust anchors. Issuers must have a valid trust chain to one of these.
+# A credential type can name its own anchors instead (trustAnchors in credential-types.json): the European
+# Disability Card is trusted only through https://disability-card-issuers.trustregistry.eu, and only for that card.
 trustAnchors:
   - entityId: https://findy.trustregistry.eu
     # Optionally pin the anchor's federation keys instead of trusting its entity configuration on fetch:
@@ -66,7 +68,10 @@ dcApi:
 # Standalone kiosk page (no API key needed to start a session).
 kiosk:
   enabled: true
-  acceptedTypes: [pension, student]
+  # Credential types from credential-types.json. For the European Disability Card, choose one of:
+  #   disability             any valid card
+  #   disability_assistance  only a card with the letter A (personal assistant or assistance animal)
+  acceptedTypes: [pension, student, disability]
   resetAfterSeconds: 8
 
 # Service provider backends.

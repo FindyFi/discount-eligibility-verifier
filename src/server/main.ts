@@ -38,7 +38,8 @@ if (existsSync(staticDir)) root.use('/*', fillPublicUrl(config.publicUrl), serve
 
 const server = serve({ fetch: root.fetch, port: config.port }, (info) => {
   console.log(`[verifier] listening on :${info.port}, public URL ${config.publicUrl}`);
-  console.log(`[verifier] trust anchors: ${config.trustAnchors.map((t) => t.entityId).join(', ')}; credential types: ${config.credentialTypes.map((t) => t.id).join(', ')}`);
+  console.log(`[verifier] trust anchors: ${config.trustAnchors.map((t) => t.entityId).join(', ')}`);
+  for (const t of config.credentialTypes) console.log(`[verifier] credential type ${t.id}: issuers trusted through ${verifier.trustAnchorsFor(t).join(', ')}`);
   console.log(`[verifier] default client_id prefix: ${config.oid4vp.clientIdPrefix}`);
   if (entity) void reportFederationStatus(entity);
   if (config.didWeb) console.log(`[verifier] did:web identity ${config.didWeb.did}, document at ${config.publicUrl}/.well-known/did.json`);

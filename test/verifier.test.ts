@@ -205,9 +205,9 @@ describe('Verifier: rejected', () => {
     expect(failed(r)).toBe('signature');
   });
 
-  it('rejects credentials with a status reference until status lists are supported', async () => {
-    const r = await verify(await present(await pension({ status: { status_list: { idx: 1, uri: 'https://x' } } }), ['Voimassa']));
-    expect(failed(r)).toBe('status');
+  it('rejects credentials whose status list is not an https URL', async () => {
+    const r = await verify(await present(await pension({ status: { status_list: { idx: 1, uri: 'http://x' } } }), ['Voimassa']));
+    expect([r.outcome, failed(r)]).toEqual(['rejected', 'status']);
   });
 
   it('rejects disallowed signature algorithms', async () => {

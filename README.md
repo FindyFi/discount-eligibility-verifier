@@ -1,7 +1,8 @@
 # Discount eligibility verifier
 
-A lightweight verifier for SD-JWT VC credentials (pensioner and student status) presented from
-EUDI-compatible wallets over OpenID4VP. Issuers must belong to a configured OpenID Federation.
+A lightweight verifier for SD-JWT VC credentials (pensioner status, student status and the European
+Disability Card) presented from EUDI-compatible wallets over OpenID4VP. Issuers must belong to a
+configured OpenID Federation.
 
 ## Run
 
@@ -48,12 +49,32 @@ live in [config/credential-types.json](config/credential-types.json):
 | Field | Meaning |
 | --- | --- |
 | `vct` | Accepted credential type identifiers |
+| `trustAnchors` | Trust anchors whose federation may issue this type (default: the global `trustAnchors`). An anchor named here is trusted for this type only |
 | `require` | Claims that must be disclosed with one of the given values, e.g. `{ "Voimassa": true }` |
 | `validUntilClaim` | Date claim after which the credential no longer qualifies (date-only values are inclusive) |
 | `maxAge` | Optional, e.g. `{ "claim": "Muodostettu", "duration": "P3M" }` |
 | `disclose` | Extra claims to request and return |
 
 `exp` is enforced when a credential has one; credentials without `exp` are accepted indefinitely.
+
+Credentials with a `status` claim are checked against their issuer's [Token Status List](https://datatracker.ietf.org/doc/draft-ietf-oauth-status-list/).
+The list must be signed with one of the issuer's credential signing keys. Lists are cached for their `ttl` (default 5 minutes, at most an hour).
+If the list can't be fetched, the outcome is `error`, so the customer can try again.
+
+The shipped [credential-types.json](config/credential-types.json) accepts:
+
+| Type | Credential | Trusted through | Rule |
+| --- | --- | --- | --- |
+| `pension` | [Pension credential](https://alennusperuste.todiste.fi/) v3 | `findy.trustregistry.eu` | `Voimassa` is true |
+| `student` | [Student status](https://openbadge.digicredential.eu/) v1, v2, 3.0.0 and 3.1.0 | `findy.trustregistry.eu` | enrolled, `expiry_date` not passed |
+| `disability` | [European Disability Card](https://disability.digicredential.eu/) 0.2.0 | `disability-card-issuers.trustregistry.eu` | `date_of_expiry` not passed |
+| `disability_assistance` | The same card | the same | also carries the letter A (`assistance`) |
+
+The letter A on a disability card entitles the holder to be accompanied by a personal assistant or an
+assistance animal. To require it, accept `disability_assistance` instead of `disability`, for example in
+`kiosk.acceptedTypes` or in a session's `accepted_types`. The wallet asks the holder to disclose the letter
+only for `disability_assistance`. When a session accepts both, the result names the first type in the file
+that the card qualifies for.
 
 ## Integration API
 

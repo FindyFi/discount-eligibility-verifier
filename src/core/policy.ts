@@ -9,6 +9,11 @@ export interface CredentialTypePolicy {
   label?: Record<string, string>;
   /** Accepted `vct` values. */
   vct: string[];
+  /**
+   * Entity identifiers of the trust anchors whose federation may issue this type. Default: the verifier's
+   * configured trust anchors. Anchors named here are trusted for this type even when not configured globally.
+   */
+  trustAnchors?: string[];
   /** Claims that must be disclosed and equal one of the given values. Keys are dot-separated claim paths. */
   require?: Record<string, unknown>;
   /** A date claim after which the credential no longer qualifies (date-only values are inclusive). */
