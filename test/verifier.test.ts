@@ -216,6 +216,46 @@ describe('Verifier: rejected', () => {
   });
 });
 
+describe('Verifier: unreachable issuers', () => {
+  const GONE = 'https://gone.example';
+  const INTERMEDIATE = 'https://schools.example';
+  const presentFrom = async (iss: string) => present(await pension({ iss }), ['Voimassa']);
+  const failedCheck = (r: { checks: { id: string; ok: boolean | null }[] }) => r.checks.find((c) => c.ok === false)?.id;
+
+  beforeEach(() => {
+    fed.unreachable.add(GONE);
+  });
+
+  it('rejects an unreachable issuer that no superior in the federation knows', async () => {
+    const r = await verify(await presentFrom(GONE));
+    expect([r.outcome, failedCheck(r)]).toEqual(['rejected', 'issuer_trust']);
+    expect(r.reasons.join()).toMatch(/not a member of the federation of https:\/\/ta\.example/);
+  });
+
+  it('reports an unreachable member of the federation as a retryable error', async () => {
+    fed.addSubordinate(TA, GONE);
+    expect((await verify(await presentFrom(GONE))).outcome).toBe('error');
+  });
+
+  it('finds members below an intermediate', async () => {
+    await fed.addEntity(INTERMEDIATE, { authorityHints: [TA], metadata: { federation_entity: { organization_name: 'Schools' } } });
+    fed.addSubordinate(TA, INTERMEDIATE);
+    expect((await verify(await presentFrom(GONE))).outcome).toBe('rejected');
+    fed.addSubordinate(INTERMEDIATE, GONE);
+    expect((await verify(await presentFrom(GONE))).outcome).toBe('error');
+  });
+
+  it('still decides when another member is down', async () => {
+    fed.unreachable.add(STUDENT_ISSUER);
+    expect((await verify(await presentFrom(GONE))).outcome).toBe('rejected');
+  });
+
+  it('does not decide when the trust anchor cannot list its members', async () => {
+    fed.routes.set(`${TA}/list`, { status: 500, body: 'oops' });
+    expect((await verify(await presentFrom(GONE))).outcome).toBe('error');
+  });
+});
+
 describe('Verifier: errors', () => {
   it('reports an unreachable federation as a retryable error, not a rejection', async () => {
     const vp = await present(await pension(), ['Voimassa']);

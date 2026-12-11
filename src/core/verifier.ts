@@ -196,7 +196,13 @@ export class Verifier {
         }
         const anchors = [...new Set(matching.flatMap((p) => this.trustAnchorsFor(p)))];
         const chain = await this.federation.resolve(iss, anchors);
-        if (!chain.ok) throw new CheckFailed('issuer_trust', `Issuer is not trusted: ${chain.errors.join('; ')}`, chain.transient);
+        if (!chain.ok) {
+          // An unreachable issuer that no superior in the federation knows is rejected, not reported as temporary.
+          if (chain.transient && (await this.federation.membership(iss, anchors)) === 'not_member') {
+            throw new CheckFailed('issuer_trust', `Issuer is not trusted: it is not a member of the federation of ${anchors.join(', ')} (and could not be reached: ${chain.errors.join('; ')})`);
+          }
+          throw new CheckFailed('issuer_trust', `Issuer is not trusted: ${chain.errors.join('; ')}`, chain.transient);
+        }
         matching = matching.filter((p) => this.trustAnchorsFor(p).includes(chain.trustAnchor));
         const fe = isObject(chain.metadata.federation_entity) ? chain.metadata.federation_entity : {};
         result.issuer = {

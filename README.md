@@ -129,6 +129,11 @@ the service POSTs the signed result (`application/jwt`) when the session finishe
 `outcome` is `accepted`, `rejected`, `error` (temporary failure, such as an unreachable federation:
 let the user retry), `wallet_error`, `expired` or `pending`.
 
+An issuer that can't be reached is `error` only if it may be a member of the federation. The verifier asks the
+trust anchors, and the intermediates below them, for a subordinate statement about it. If none has one, the
+credential is `rejected`, as it could not be trusted even if the issuer were up: for example one issued through a
+development tunnel that has since closed.
+
 `result_jwt` is signed by the verifier (`typ: eligibility-result+jwt`, `aud`: your client id). Its keys are at
 `/.well-known/jwks.json`. Verify it whenever the result reaches you through a browser.
 

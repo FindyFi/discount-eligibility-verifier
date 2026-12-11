@@ -6,7 +6,7 @@
  * that bypass a missing link. Lenient on transport details (content types, whitespace).
  */
 import type { JSONWebKeySet } from 'jose';
-import { fetchText, isHttpsUrl, isObject, nowSeconds, TransientError, verifyWithJwks, type Fetcher, type Json } from './util.js';
+import { decodeJwtUnverified, fetchText, isHttpsUrl, isObject, nowSeconds, TransientError, verifyWithJwks, type Fetcher, type Json } from './util.js';
 
 export interface TrustAnchorConfig {
   entityId: string;
@@ -39,6 +39,12 @@ export interface EntityStatement extends Json {
   metadata_policy_crit?: string[];
 }
 
+/**
+ * Whether a superior in the federation has a subordinate statement about an entity, found top-down:
+ * member (one has), not_member (no reachable superior has), unknown (a trust anchor or a list could not be read).
+ */
+export type Membership = 'member' | 'not_member' | 'unknown';
+
 export type TrustChainResult =
   | {
       ok: true;
@@ -54,6 +60,8 @@ export type TrustChainResult =
 
 const ENTITY_STATEMENT_TYP = 'entity-statement+jwt';
 const DEFAULT_ALGS = ['ES256', 'ES384', 'ES512', 'PS256', 'PS384', 'PS512', 'EdDSA', 'RS256'];
+/** Beyond this many subordinates, the membership search gives up rather than read every configuration. */
+const MAX_LISTED_SUBORDINATES = 200;
 const KNOWN_POLICY_OPERATORS = new Set(['value', 'add', 'default', 'one_of', 'subset_of', 'superset_of', 'essential']);
 
 class ChainError extends Error {}
@@ -62,6 +70,7 @@ export class FederationResolver {
   private readonly fetcher: Fetcher;
   private readonly anchors: Map<string, TrustAnchorConfig>;
   private readonly cache = new Map<string, { result: TrustChainResult; until: number }>();
+  private readonly intermediatesCache = new Map<string, { ids: string[]; until: number }>();
   private readonly skew: number;
 
   constructor(private readonly opts: FederationOptions) {
@@ -94,6 +103,90 @@ export class FederationResolver {
 
   clearCache(): void {
     this.cache.clear();
+    this.intermediatesCache.clear();
+  }
+
+  /**
+   * Searches top-down, from the trust anchors through their intermediates, for a superior that has a subordinate
+   * statement about entityId. Used when the entity itself can't be reached, so its authority_hints are unknown:
+   * not_member means it couldn't be trusted even if it were reachable. Subordinates that can't be reached are taken
+   * to be leaves, so they are not searched. Nothing here establishes trust: a "member" still needs a trust chain.
+   */
+  async membership(entityId: string, anchors?: string[]): Promise<Membership> {
+    const maxDepth = this.opts.maxPathLength ?? 3;
+    const visited = new Set<string>();
+    let unknown = false;
+    let level = anchors ? anchors.filter((a) => this.anchors.has(a)) : [...this.anchors.keys()];
+    for (let depth = 0; level.length > 0 && depth <= maxDepth; depth++) {
+      const next: string[] = [];
+      for (const id of level) {
+        if (visited.has(id)) continue;
+        visited.add(id);
+        const endpoints = await this.federationEndpoints(id, depth === 0);
+        if (!endpoints?.fetch) {
+          // A trust anchor must answer; an intermediate that doesn't can't vouch for anyone at the moment.
+          if (depth === 0) unknown = true;
+          continue;
+        }
+        const statement = await fetchText(this.fetcher, `${endpoints.fetch}${endpoints.fetch.includes('?') ? '&' : '?'}sub=${encodeURIComponent(entityId)}`, {
+          accept: 'application/entity-statement+jwt',
+        }).catch(() => undefined);
+        if (statement?.status === 200) return 'member';
+        if (statement?.status !== 404) {
+          unknown = true;
+          continue;
+        }
+        if (depth === maxDepth) continue;
+        const intermediates = endpoints.list ? await this.intermediatesOf(id, endpoints.list, entityId) : undefined;
+        if (intermediates) next.push(...intermediates);
+        else unknown = true;
+      }
+      level = next;
+    }
+    return unknown ? 'unknown' : 'not_member';
+  }
+
+  /** Fetch and list endpoints of a superior. Trust anchors' configurations are verified (with pinned keys if any). */
+  private async federationEndpoints(id: string, isAnchor: boolean): Promise<{ fetch?: string; list?: string } | undefined> {
+    try {
+      const ec = isAnchor ? await this.fetchEntityConfiguration(id, this.anchors.get(id)?.jwks) : await this.fetchEntityConfigurationUnverified(id);
+      const fe = ec.metadata?.federation_entity;
+      if (!isObject(fe)) return undefined;
+      return { fetch: isHttpsUrl(fe.federation_fetch_endpoint) ? fe.federation_fetch_endpoint : undefined, list: isHttpsUrl(fe.federation_list_endpoint) ? fe.federation_list_endpoint : undefined };
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * The subordinates of a superior that are themselves superiors (they publish a fetch endpoint). Registries don't
+   * reliably support the list endpoint's intermediate filter, so each subordinate's configuration is read.
+   */
+  private async intermediatesOf(id: string, listEndpoint: string, exclude: string): Promise<string[] | undefined> {
+    const cached = this.intermediatesCache.get(id);
+    if (cached && cached.until > nowSeconds()) return cached.ids;
+    const res = await fetchText(this.fetcher, listEndpoint, { accept: 'application/json' }).catch(() => undefined);
+    if (res?.status !== 200) return undefined;
+    let subs: unknown;
+    try {
+      subs = JSON.parse(res.body);
+    } catch {
+      return undefined;
+    }
+    if (!Array.isArray(subs) || subs.length > MAX_LISTED_SUBORDINATES) return undefined;
+    const candidates = subs.filter((s): s is string => isHttpsUrl(s) && s !== exclude && s !== id);
+    const found = await Promise.all(candidates.map(async (sub) => ((await this.federationEndpoints(sub, false))?.fetch ? sub : undefined)));
+    const ids = found.filter((s): s is string => s !== undefined);
+    this.intermediatesCache.set(id, { ids, until: nowSeconds() + (this.opts.cacheTtlSeconds ?? 3600) });
+    return ids;
+  }
+
+  private async fetchEntityConfigurationUnverified(entityId: string): Promise<EntityStatement> {
+    const res = await fetchText(this.fetcher, entityId.replace(/\/$/, '') + '/.well-known/openid-federation', { accept: 'application/entity-statement+jwt', timeoutMs: 4000 });
+    if (res.status !== 200) throw new ChainError(`HTTP ${res.status}`);
+    const st = decodeJwtUnverified(res.body.trim().replace(/^"|"$/g, '')).payload as EntityStatement;
+    if (st.iss !== entityId || st.sub !== entityId) throw new ChainError('not the entity\'s own configuration');
+    return st;
   }
 
   private async resolveUncached(entityId: string, allowed: Set<string>): Promise<TrustChainResult> {

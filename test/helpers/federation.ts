@@ -37,13 +37,15 @@ export class TestFederation {
   /** Every URL fetched, for assertions. */
   readonly requests: string[] = [];
   offline = false;
+  /** Entities whose own server is down (their URLs fail like an unreachable host). */
+  readonly unreachable = new Set<string>();
 
   async addEntity(id: string, opts: { authorityHints?: string[]; metadata?: TestEntity['metadata']; ecOverrides?: Record<string, unknown> } = {}): Promise<TestEntity> {
     const k = await newKey(`${new URL(id).hostname}-fed`);
     const isSuperior = (opts.authorityHints ?? []).length === 0 || opts.metadata?.federation_entity !== undefined;
     const metadata: TestEntity['metadata'] = { ...(opts.metadata ?? {}) };
     if (isSuperior) {
-      metadata.federation_entity = { federation_fetch_endpoint: `${id}/fetch`, ...(metadata.federation_entity ?? {}) };
+      metadata.federation_entity = { federation_fetch_endpoint: `${id}/fetch`, federation_list_endpoint: `${id}/list`, ...(metadata.federation_entity ?? {}) };
     }
     const e: TestEntity = { id, key: k.privateKey, jwk: k.jwk, authorityHints: opts.authorityHints ?? [], metadata, ecOverrides: opts.ecOverrides };
     this.entities.set(id, e);
@@ -56,7 +58,7 @@ export class TestFederation {
 
   readonly fetch: Fetcher = async (url) => {
     this.requests.push(url);
-    if (this.offline) throw new TypeError('fetch failed');
+    if (this.offline || [...this.unreachable].some((id) => url.startsWith(`${id}/`))) throw new TypeError('fetch failed');
     const route = this.routes.get(url);
     if (route) return new Response(route.body, { status: route.status, headers: { 'content-type': route.contentType ?? 'application/json' } });
 
@@ -77,6 +79,12 @@ export class TestFederation {
         ...e.ecOverrides,
       };
       return jwtResponse(await sign(payload, e));
+    }
+    if (u.pathname.endsWith('/list')) {
+      const superiorId = `${u.origin}${u.pathname.replace(/\/list$/, '')}`;
+      if (!this.entities.has(superiorId)) return new Response('not found', { status: 404 });
+      const subs = [...this.subordinates.keys()].filter((k) => k.startsWith(`${superiorId}|`)).map((k) => k.slice(superiorId.length + 1));
+      return new Response(JSON.stringify(subs), { status: 200, headers: { 'content-type': 'application/json' } });
     }
     if (u.pathname.endsWith('/fetch')) {
       const superiorId = `${u.origin}${u.pathname.replace(/\/fetch$/, '')}`;
