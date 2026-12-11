@@ -39,6 +39,9 @@ Secrets belong in `.env`, which is git-ignored, not in the ecosystem file.
 
 Wallets must reach `PUBLIC_URL`, so put the service behind HTTPS in anything but local tests.
 When using a reverse proxy, allow read timeouts of at least 35 seconds for the long-polling endpoints.
+The pages, `verifier.js` and `site.css` are sent with `Cache-Control: no-cache` and an `ETag`, so browsers pick up a new
+version on their next load; fonts and images are cached for a week and a day. API, session and wallet responses are
+`no-store`. If the proxy caches, let it follow these headers.
 Sessions are kept in memory: run one instance, or use sticky sessions.
 
 ## Configuration

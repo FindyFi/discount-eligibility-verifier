@@ -37,6 +37,7 @@ import {
   unsignedRequestObject,
   walletUrl,
 } from './oid4vp.js';
+import { noStore } from './pages.js';
 import { deliverWebhook, publicView, resultPayload, type ResultSigner } from './results.js';
 import { isTerminal, randomToken, type Flow, type Session, type SessionStore } from './sessions.js';
 
@@ -80,6 +81,7 @@ export function createApp(deps: AppDeps) {
 
   const app = new Hono();
 
+  for (const path of ['/api/*', '/public/*', '/oid4vp/*', '/healthz']) app.use(path, noStore());
   app.use('/public/*', cors({ origin: (o) => (browserOrigins.has(o) ? o : null), allowMethods: ['GET', 'POST'], allowHeaders: ['content-type', 'x-session-token'] }));
   app.use('/oid4vp/*', cors({ origin: '*' }));
 

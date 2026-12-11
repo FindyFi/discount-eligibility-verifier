@@ -304,6 +304,17 @@ describe('vp_token parsing', () => {
   });
 });
 
+describe('cache headers', () => {
+  it('never lets sessions, results or wallet requests be stored', async () => {
+    const created = await createSession();
+    expect((await api(`/api/sessions/${created.session_id}`)).headers.get('cache-control')).toBe('no-store');
+    expect((await app.request(`/public/sessions/${created.session_id}?token=${created.browser_token}`)).headers.get('cache-control')).toBe('no-store');
+    expect((await app.request('/public/config')).headers.get('cache-control')).toBe('no-store');
+    const requestUri = new URL(created.wallet_url!.replace('openid4vp://', 'https://wallet/')).searchParams.get('request_uri')!;
+    expect((await app.request(new URL(requestUri).pathname)).headers.get('cache-control')).toBe('no-store');
+  });
+});
+
 describe('configuration', () => {
   it('validates and fills defaults', async () => {
     await expect(normalizeConfig({ publicUrl: 'nope', trustAnchors: [], credentialTypes: [] })).rejects.toThrow(/publicUrl[\s\S]*credentialTypes[\s\S]*trustAnchors/);
