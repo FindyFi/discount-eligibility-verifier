@@ -1,0 +1,163 @@
+<!doctype html>
+<!--
+  Privacy policy template. The operator of a verifier is the controller and answers for this text.
+  1. Copy this file to public/privacy.html (git-ignored) and fill in every [[...]]: grep '\[\[' public/privacy.html
+  2. Check the rest against your setup:
+     - the credential types and claims you accept (config/credential-types.json)
+     - the legal basis: consent is a suggestion, confirm it for your own use
+     - retention: 15 minutes is the default oid4vp.sessionTtlSeconds (300) plus 10 minutes
+     - recipients: your API clients, if any; the compatibility tester, if enabled, also saves wallet details to a file
+     - the supervisory authority, if you are not in Finland
+  3. Set policyUri in the configuration to the page's URL.
+  4. Delete this comment.
+-->
+<html lang="fi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Tietosuojaseloste – Alennusoikeuden tarkastus</title>
+  <meta name="description" content="Mitä tietoja alennusoikeuden tarkastus käsittelee ja kuinka kauan. Dataskyddsbeskrivning. Privacy policy.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Discount eligibility verifier">
+  <meta property="og:title" content="Tietosuojaseloste – Alennusoikeuden tarkastus">
+  <meta property="og:description" content="Mitä tietoja alennusoikeuden tarkastus käsittelee ja kuinka kauan. Dataskyddsbeskrivning. Privacy policy.">
+  <meta property="og:url" content="%PUBLIC_URL%/privacy.html">
+  <meta property="og:image" content="%PUBLIC_URL%/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Discount eligibility verifier: pensioner and student credentials from EUDI wallets.">
+  <meta property="og:locale" content="fi_FI">
+  <meta property="og:locale:alternate" content="sv_FI">
+  <meta property="og:locale:alternate" content="en_GB">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./" lang="en">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>
+    <span>Discount eligibility verifier</span>
+  </a>
+  <nav aria-label="Kieli / Språk / Language">
+    <ul class="toc">
+      <li><a href="#fi" lang="fi">Suomi</a></li>
+      <li><a href="#sv" lang="sv">Svenska</a></li>
+      <li><a href="#en" lang="en">English</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main class="page">
+  <section id="fi" lang="fi" aria-labelledby="fi-title">
+    <h1 id="fi-title">Tietosuojaseloste</h1>
+    <p>Tämä palvelu tarkastaa lompakkosovelluksesta esitetyn todisteen perusteella, onko sinulla oikeus alennukseen. Palvelu ei pyydä nimeäsi, syntymäaikaasi eikä henkilötunnustasi.</p>
+
+    <h2>Rekisterinpitäjä</h2>
+    <p>[[CONTROLLER]], [[ADDRESS]], <a href="mailto:[[EMAIL]]">[[EMAIL]]</a></p>
+
+    <h2>Mitä tietoja käsittelemme</h2>
+    <ul>
+      <li><strong>Eläkeläinen:</strong> onko eläke voimassa.</li>
+      <li><strong>Opiskelija:</strong> opiskelun tila, oppilaitos ja todisteen viimeinen voimassaolopäivä.</li>
+      <li><strong>Vammaiskortti:</strong> kortin myöntänyt maa ja viimeinen voimassaolopäivä sekä tarvittaessa A-merkintä (avustaja tai avustajaeläin).</li>
+      <li><strong>Tekniset tiedot:</strong> todisteen myöntäjä, voimassaolo ja julkinen avain, jolla lompakkosi osoittaa todisteen olevan sinun, sekä IP-osoite ja selaimen tai lompakon tunniste.</li>
+    </ul>
+
+    <h2>Miksi käsittelemme tietoja</h2>
+    <p>Käytämme tietoja vain alennusoikeuden tarkastamiseen. Käsittely perustuu suostumukseesi, jonka annat hyväksymällä tietojen jakamisen lompakossasi. Vammaiskortin tiedot voivat kertoa terveydentilasta, joten niiden käsittely perustuu nimenomaiseen suostumukseesi. Voit jättää tiedot jakamatta. Tekniset lokit perustuvat oikeutettuun etuumme pitää palvelu turvallisena ja toimivana.</p>
+
+    <h2>Kuinka kauan säilytämme tietoja</h2>
+    <p>Tarkastuksen tiedot ovat vain palvelimen muistissa, ja ne poistetaan noin 15 minuutin kuluttua tarkastuksen aloittamisesta. Lokiin jää tarkastuksen ajankohta, todisteen tyyppi, tulos ja mahdollinen hylkäyksen syy, kuten päättynyt voimassaolo. Säilytämme lokeja [[LOG RETENTION, e.g. 30 päivää]].</p>
+
+    <h2>Kenelle tietoja annetaan</h2>
+    <p>Tulos ja edellä luetellut todisteen tiedot välitetään palvelulle, joka pyysi tarkastusta, esimerkiksi kaupalle. Se vastaa itse omasta tietojen käsittelystään. Emme myy tietoja emmekä käytä niitä markkinointiin. Haemme todisteen myöntäjältä julkiset avaimet ja sulkulistan, mutta emme kerro myöntäjälle, kenen todistetta tarkastamme. [[HOSTING PROVIDER, its location and any transfers outside the EU/EEA, in Finnish]]</p>
+
+    <h2>Evästeet</h2>
+    <p>Palvelu ei käytä evästeitä eikä kävijäseurantaa. Selaimen istuntomuistiin voidaan tallentaa tarkastuksen tunniste, jotta tulos näkyy, kun palaat lompakosta.</p>
+
+    <h2>Oikeutesi</h2>
+    <p>Voit pyytää pääsyä tietoihisi, niiden oikaisua, poistamista, siirtämistä tai käsittelyn rajoittamista, vastustaa käsittelyä ja peruuttaa suostumuksesi. Ota yhteyttä osoitteeseen <a href="mailto:[[EMAIL]]">[[EMAIL]]</a>. Emme yleensä pysty yhdistämään tietoja sinuun, koska emme tiedä, kuka olet. Voit myös tehdä valituksen <a href="https://tietosuoja.fi/">tietosuojavaltuutetulle</a>.</p>
+
+    <p class="muted small">Päivitetty [[DATE]]</p>
+  </section>
+
+  <section id="sv" lang="sv" aria-labelledby="sv-title">
+    <h1 id="sv-title">Dataskyddsbeskrivning</h1>
+    <p>Den här tjänsten kontrollerar om du har rätt till rabatt utifrån ett intyg som du visar upp i din plånboksapp. Tjänsten ber inte om ditt namn, ditt födelsedatum eller din personbeteckning.</p>
+
+    <h2>Personuppgiftsansvarig</h2>
+    <p>[[CONTROLLER]], [[ADDRESS]], <a href="mailto:[[EMAIL]]">[[EMAIL]]</a></p>
+
+    <h2>Vilka uppgifter vi behandlar</h2>
+    <ul>
+      <li><strong>Pensionär:</strong> om pensionen är i kraft.</li>
+      <li><strong>Studerande:</strong> studiestatus, läroanstalt och intygets sista giltighetsdag.</li>
+      <li><strong>Funktionshinderkort:</strong> landet som har utfärdat kortet och sista giltighetsdag samt vid behov märkningen A (assistent eller assistansdjur).</li>
+      <li><strong>Tekniska uppgifter:</strong> intygets utfärdare, giltighet och den publika nyckel med vilken din plånbok visar att intyget är ditt, samt IP-adress och uppgift om webbläsare eller plånbok.</li>
+    </ul>
+
+    <h2>Varför vi behandlar uppgifterna</h2>
+    <p>Vi använder uppgifterna bara för att kontrollera rätten till rabatt. Behandlingen grundar sig på ditt samtycke, som du ger genom att godkänna delningen i din plånbok. Uppgifterna på funktionshinderkortet kan avslöja något om din hälsa, och därför grundar sig behandlingen av dem på ditt uttryckliga samtycke. Du kan låta bli att dela uppgifterna. Tekniska loggar grundar sig på vårt berättigade intresse av att hålla tjänsten säker och fungerande.</p>
+
+    <h2>Hur länge vi sparar uppgifterna</h2>
+    <p>Uppgifterna i kontrollen finns bara i serverns minne och raderas ungefär 15 minuter efter att kontrollen startade. I loggen sparas tidpunkten, typen av intyg, resultatet och en eventuell orsak till avslag, till exempel att giltigheten har gått ut. Vi sparar loggar i [[LOG RETENTION, e.g. 30 dagar]].</p>
+
+    <h2>Vem som får uppgifterna</h2>
+    <p>Resultatet och de uppgifter ur intyget som räknas upp ovan skickas till den tjänst som begärde kontrollen, till exempel en butik. Den ansvarar själv för sin behandling av uppgifterna. Vi säljer inte uppgifter och använder dem inte för marknadsföring. Vi hämtar publika nycklar och en spärrlista från intygets utfärdare, men berättar inte för utfärdaren vems intyg vi kontrollerar. [[HOSTING PROVIDER, its location and any transfers outside the EU/EEA, in Swedish]]</p>
+
+    <h2>Kakor</h2>
+    <p>Tjänsten använder varken kakor eller besöksanalys. En identifierare för kontrollen kan sparas i webbläsarens sessionsminne så att resultatet visas när du kommer tillbaka från plånboken.</p>
+
+    <h2>Dina rättigheter</h2>
+    <p>Du kan begära tillgång till dina uppgifter, rättelse, radering, överföring eller begränsning av behandlingen, invända mot behandlingen och återkalla ditt samtycke. Kontakta <a href="mailto:[[EMAIL]]">[[EMAIL]]</a>. Vi kan oftast inte koppla uppgifterna till dig, eftersom vi inte vet vem du är. Du kan också lämna in ett klagomål till <a href="https://tietosuoja.fi/sv/">dataombudsmannen</a>.</p>
+
+    <p class="muted small">Uppdaterad [[DATE]]</p>
+  </section>
+
+  <section id="en" lang="en" aria-labelledby="en-title">
+    <h1 id="en-title">Privacy policy</h1>
+    <p>This service checks whether you qualify for a discount, based on a credential you present from your wallet app. It does not ask for your name, date of birth or personal identity code.</p>
+
+    <h2>Controller</h2>
+    <p>[[CONTROLLER]], [[ADDRESS]], <a href="mailto:[[EMAIL]]">[[EMAIL]]</a></p>
+
+    <h2>What data we process</h2>
+    <ul>
+      <li><strong>Pensioner:</strong> whether the pension is in force.</li>
+      <li><strong>Student:</strong> enrolment status, institution and the credential's last day of validity.</li>
+      <li><strong>Disability card:</strong> the country that issued the card and its last day of validity and, when needed, the letter A (personal assistant or assistance animal).</li>
+      <li><strong>Technical data:</strong> the credential's issuer, its validity and the public key your wallet uses to show that the credential is yours, as well as your IP address and browser or wallet identifier.</li>
+    </ul>
+
+    <h2>Why we process it</h2>
+    <p>We use the data only to check eligibility for a discount. The legal basis is your consent, which you give by approving the sharing in your wallet. Disability card data can reveal something about your health, so we process it on the basis of your explicit consent. You can choose not to share. Technical logs are based on our legitimate interest in keeping the service secure and working.</p>
+
+    <h2>How long we keep it</h2>
+    <p>The data of a check is held only in the server's memory and is deleted about 15 minutes after the check was started. The log keeps the time, credential type, outcome and any reason for rejection, such as an expired validity. We keep logs for [[LOG RETENTION, e.g. 30 days]].</p>
+
+    <h2>Who receives it</h2>
+    <p>The outcome and the credential data listed above are passed to the service that asked for the check, such as a shop. That service is responsible for its own processing. We do not sell data or use it for marketing. We fetch public keys and a revocation list from the credential's issuer, but do not tell the issuer whose credential we are checking. [[HOSTING PROVIDER, its location and any transfers outside the EU/EEA, in English]]</p>
+
+    <h2>Cookies</h2>
+    <p>The service uses no cookies or analytics. An identifier for the check may be kept in your browser's session storage, so that the result appears when you return from your wallet.</p>
+
+    <h2>Your rights</h2>
+    <p>You can ask for access to your data, or for its correction, deletion, transfer or restriction, object to the processing, and withdraw your consent. Contact <a href="mailto:[[EMAIL]]">[[EMAIL]]</a>. We usually cannot link the data to you, because we do not know who you are. You can also lodge a complaint with the <a href="https://tietosuoja.fi/en/">Data Protection Ombudsman</a>.</p>
+
+    <p class="muted small">Updated [[DATE]]</p>
+  </section>
+</main>
+
+<footer class="site-footer" lang="en">
+  <nav aria-label="Footer">
+    <a href="./">Live demo</a>
+    <a href="integration.html">Embed and integrate</a>
+    <a href="kiosk.html">Kiosk</a>
+    <a href="privacy.html" aria-current="page">Privacy policy</a>
+    <a href="https://github.com/FindyFi/discount-eligibility-verifier">Source code</a>
+  </nav>
+  <span>Apache License 2.0</span>
+</footer>
+</body>
+</html>

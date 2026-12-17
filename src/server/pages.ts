@@ -3,9 +3,15 @@ import type { Context, MiddlewareHandler } from 'hono';
 
 /** Placeholder in the static HTML pages for the public base URL (link previews need absolute og:url and og:image). */
 export const PUBLIC_URL_PLACEHOLDER = '%PUBLIC_URL%';
+/** Placeholder for the footer link to the operator's privacy policy; left out when none is configured. */
+export const PRIVACY_POLICY_LINK_PLACEHOLDER = '%PRIVACY_POLICY_LINK%';
+/** Placeholder for the policy's address in an attribute (kiosk page); empty when none is configured. */
+export const PRIVACY_POLICY_URI_PLACEHOLDER = '%PRIVACY_POLICY_URI%';
 
-/** Fills %PUBLIC_URL% in HTML responses with the configured public URL. Other responses pass through untouched. */
-export function fillPublicUrl(publicUrl: string): MiddlewareHandler {
+/** Fills the placeholders in HTML responses from the configuration. Other responses pass through untouched. */
+export function fillPlaceholders(publicUrl: string, policyUri?: string): MiddlewareHandler {
+  const policyHref = escapeAttribute(policyUri ?? '');
+  const policyLink = policyHref ? `<a href="${policyHref}">Privacy policy</a>` : '';
   return async (c, next) => {
     await next();
     if (!c.res.ok || !c.res.headers.get('content-type')?.startsWith('text/html')) return;
@@ -18,7 +24,10 @@ export function fillPublicUrl(publicUrl: string): MiddlewareHandler {
       replaceResponse(c, new Response(null, { status: original.status, headers }));
       return;
     }
-    const html = (await original.text()).replaceAll(PUBLIC_URL_PLACEHOLDER, publicUrl);
+    const html = (await original.text())
+      .replaceAll(PUBLIC_URL_PLACEHOLDER, publicUrl)
+      .replaceAll(PRIVACY_POLICY_LINK_PLACEHOLDER, () => policyLink)
+      .replaceAll(PRIVACY_POLICY_URI_PLACEHOLDER, () => policyHref);
     const headers = new Headers(original.headers);
     headers.set('content-length', String(Buffer.byteLength(html)));
     // The page is no longer the file on disk, so the file's date says nothing about it (cacheStatic sets an ETag).
@@ -26,6 +35,8 @@ export function fillPublicUrl(publicUrl: string): MiddlewareHandler {
     replaceResponse(c, new Response(html, { status: original.status, headers }));
   };
 }
+
+const escapeAttribute = (s: string) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 
 /** Cache-Control for static files by extension. Pages, scripts and styles change with deployments and keep their names. */
 export function staticCacheControl(path: string): string {

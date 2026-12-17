@@ -7,4 +7,5 @@ public/verifier.js*
 public/compat.js*
 .git
 config/verifier.yaml
+public/privacy.html
 public/fonts/

@@ -4,6 +4,8 @@ dist/
 # Test wallet private key and raw credentials from live issuers stay local
 test/fixtures/live/
 config/verifier.yaml
+# The operator's own privacy policy (template: config/privacy.example.html)
+public/privacy.html
 public/verifier.js
 public/verifier.js.map
 public/compat.js

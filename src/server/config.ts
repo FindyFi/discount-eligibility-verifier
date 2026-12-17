@@ -41,6 +41,7 @@ export interface FederationConfig {
   organizationName?: string;
   logoUri?: string;
   homepageUri?: string;
+  /** Privacy policy in the Entity Configuration (default: the top-level policyUri). */
   policyUri?: string;
   contacts?: string[];
   entityConfigurationTtlSeconds: number;
@@ -57,6 +58,8 @@ export interface DidWebConfig {
 
 export interface ServiceConfig {
   publicUrl: string;
+  /** The operator's privacy policy, linked from the site pages (default: federation.policyUri). May be on another site. */
+  policyUri?: string;
   port: number;
   trustAnchors: TrustAnchorConfig[];
   credentialTypes: CredentialTypePolicy[];
@@ -77,7 +80,8 @@ export interface ServiceConfig {
   /** Present when the verifier has a did:web identity (needed for the decentralized_identifier client ID prefix). */
   didWeb?: DidWebConfig;
   dcApi: { enabled: boolean; allowedOrigins: string[] };
-  kiosk: { enabled: boolean; acceptedTypes?: string[]; resetAfterSeconds: number };
+  /** policyAsText: the kiosk page shows the privacy policy's address as text instead of opening the policy in a dialog. */
+  kiosk: { enabled: boolean; acceptedTypes?: string[]; resetAfterSeconds: number; policyAsText: boolean };
   apiClients: ApiClient[];
   /** Private JWK (JSON string or object) used to sign results. Generated per process if absent. */
   resultSigningKey?: JWK;
@@ -161,7 +165,7 @@ export async function normalizeConfig(raw: Record<string, any>, baseDir = proces
       organizationName: f.organizationName,
       logoUri: f.logoUri,
       homepageUri: f.homepageUri,
-      policyUri: f.policyUri,
+      policyUri: optionalUri(f.policyUri) ?? optionalUri(raw.policyUri),
       contacts: f.contacts,
       entityConfigurationTtlSeconds: Number(f.entityConfigurationTtlSeconds ?? 86400),
       includeTrustChain: f.includeTrustChain ?? true,
@@ -204,6 +208,7 @@ export async function normalizeConfig(raw: Record<string, any>, baseDir = proces
 
   return {
     publicUrl,
+    policyUri: optionalUri(raw.policyUri) ?? federation?.policyUri,
     port: Number(process.env.PORT ?? raw.port ?? 8374),
     trustAnchors,
     credentialTypes,
@@ -219,7 +224,7 @@ export async function normalizeConfig(raw: Record<string, any>, baseDir = proces
       verifierName: raw.oid4vp?.verifierName,
     },
     dcApi: { enabled: raw.dcApi?.enabled ?? true, allowedOrigins: raw.dcApi?.allowedOrigins ?? [] },
-    kiosk: { enabled: raw.kiosk?.enabled ?? false, acceptedTypes: raw.kiosk?.acceptedTypes, resetAfterSeconds: Number(raw.kiosk?.resetAfterSeconds ?? 8) },
+    kiosk: { enabled: raw.kiosk?.enabled ?? false, acceptedTypes: raw.kiosk?.acceptedTypes, resetAfterSeconds: Number(raw.kiosk?.resetAfterSeconds ?? 8), policyAsText: raw.kiosk?.policyAsText ?? false },
     federation,
     didWeb,
     apiClients,
@@ -233,6 +238,8 @@ export async function normalizeConfig(raw: Record<string, any>, baseDir = proces
     },
   };
 }
+
+const optionalUri = (v: unknown) => (v ? String(v) : undefined);
 
 function parseJwk(value: unknown, what: string, errors: string[]): JWK | undefined {
   let jwk = value;

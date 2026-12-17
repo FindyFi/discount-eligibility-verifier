@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="site.css">
   <style>
     html, body { height: 100%; margin: 0; }
-    body { display: grid; grid-template-rows: auto 1fr; min-height: 0; }
+    body { display: grid; grid-template-rows: auto 1fr auto; min-height: 0; }
     header {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;
       padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line);
@@ -31,6 +31,16 @@
     h1 { font-size: clamp(1rem, 3.5vw, 1.3rem); min-width: 0; overflow-wrap: anywhere; }
     .segmented button { min-width: 48px; min-height: 40px; }
     credential-verifier { min-height: 0; }
+    #policy { padding: 4px 16px; background: var(--surface); border-top: 1px solid var(--line); text-align: center; font-size: .9rem; overflow-wrap: anywhere; }
+    #policy[hidden], #policy [hidden] { display: none; }
+    #policy-open { min-height: 40px; padding: 0 16px; border: 0; background: none; color: var(--link); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    #policy-address { display: inline-block; padding: 8px 0; }
+    #policy-dialog { width: min(100% - 32px, 900px); height: calc(100% - 32px); max-width: none; max-height: none; padding: 0; border: 0; border-radius: 24px; background: var(--bg); color: var(--text); overflow: hidden; }
+    #policy-dialog[open] { display: flex; flex-direction: column; }
+    #policy-source { padding: 8px 24px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+    #policy-dialog::backdrop { background: rgba(13, 3, 66, .6); }
+    #policy-dialog > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px 12px 24px; border-bottom: 1px solid var(--line); }
+    #policy-dialog iframe { flex: 1; width: 100%; min-height: 0; border: 0; }
   </style>
   <script type="module" src="verifier.js"></script>
 </head>
@@ -44,9 +54,27 @@
     </nav>
   </header>
   <credential-verifier mode="kiosk"></credential-verifier>
+  <!-- Shown when a policyUri is configured: a button that opens the policy in a dialog or, with kiosk.policyAsText, its address. -->
+  <footer id="policy" data-uri="%PRIVACY_POLICY_URI%" hidden>
+    <button type="button" id="policy-open" data-policy-title hidden>Tietosuojaseloste</button>
+    <span id="policy-address" hidden><span data-policy-title>Tietosuojaseloste</span>: <span data-address></span></span>
+  </footer>
+  <dialog id="policy-dialog" aria-labelledby="policy-title">
+    <div>
+      <h2 id="policy-title" data-policy-title>Tietosuojaseloste</h2>
+      <button type="button" class="button" id="policy-close">Sulje</button>
+    </div>
+    <!-- For a policy on another site: if that site refuses to be framed, the address is still there to read. -->
+    <p id="policy-source" class="small" data-address hidden></p>
+  </dialog>
   <script>
     // Language from ?lang=fi|sv|en, switchable from the header.
     const titles = { fi: 'Alennusoikeuden tarkastus', sv: 'Kontroll av rabattberättigande', en: 'Discount eligibility check' };
+    const policyTexts = {
+      fi: { title: 'Tietosuojaseloste', close: 'Sulje' },
+      sv: { title: 'Dataskyddsbeskrivning', close: 'Stäng' },
+      en: { title: 'Privacy policy', close: 'Close' },
+    };
     const el = document.querySelector('credential-verifier');
     function setLang(lang) {
       if (!titles[lang]) return;
@@ -54,6 +82,8 @@
       document.title = titles[lang];
       document.querySelector('[data-i18n="title"]').textContent = titles[lang];
       el.setAttribute('lang', lang);
+      for (const t of document.querySelectorAll('[data-policy-title]')) t.textContent = policyTexts[lang].title;
+      document.getElementById('policy-close').textContent = policyTexts[lang].close;
       for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
     }
     const params = new URLSearchParams(location.search);
@@ -61,6 +91,63 @@
     if (params.get('sound') === 'off') el.setAttribute('sound', 'off');
     setLang(params.get('lang') || 'fi');
     document.querySelector('nav').addEventListener('click', (e) => setLang(e.target.closest('button')?.dataset.lang));
+
+    // Privacy policy: opens in a dialog, so the kiosk never leaves the check.
+    const policy = document.getElementById('policy');
+    const dialog = document.getElementById('policy-dialog');
+    let idleMs;
+    let idleTimer;
+    if (policy.dataset.uri) void showPolicy(new URL(policy.dataset.uri, location.href));
+    async function showPolicy(uri) {
+      const config = await fetch('public/config').then((r) => r.json()).catch(() => undefined);
+      const asText = config?.kiosk?.policyAsText === true;
+      document.getElementById('policy-open').hidden = asText;
+      document.getElementById('policy-address').hidden = !asText;
+      for (const e of document.querySelectorAll('[data-address]')) e.textContent = uri.href.replace(/^https?:\/\//, '');
+      document.getElementById('policy-open').addEventListener('click', () => openPolicy(uri));
+      policy.hidden = false;
+    }
+    function openPolicy(uri) {
+      const own = uri.origin === location.origin;
+      const frame = document.createElement('iframe');
+      frame.title = policyTexts[document.documentElement.lang].title;
+      const src = new URL(uri);
+      if (own) {
+        frame.addEventListener('load', () => preparePolicy(frame));
+        // The template has a section per language, with the language as its id.
+        src.hash = document.documentElement.lang;
+      } else {
+        // Another site can't open windows or take over the kiosk. Links within the frame can't be prevented.
+        frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms');
+      }
+      document.getElementById('policy-source').hidden = own;
+      // Reading another site's page can't be noticed from here, so allow more time for it.
+      idleMs = own ? 120_000 : 300_000;
+      frame.src = src.href;
+      dialog.append(frame);
+      dialog.showModal();
+      keepOpen();
+    }
+    /** Links that would lead away from the policy become plain text; links within it (languages) keep working. */
+    function preparePolicy(frame) {
+      const doc = frame.contentDocument;
+      if (!doc) return;
+      for (const e of doc.querySelectorAll('.site-footer, .brand')) e.style.display = 'none';
+      for (const a of doc.querySelectorAll('a[href]')) if (!a.getAttribute('href').startsWith('#')) a.removeAttribute('href');
+      for (const type of ['pointerdown', 'keydown', 'scroll', 'wheel']) doc.addEventListener(type, keepOpen, { passive: true });
+      doc.addEventListener('keydown', (e) => { if (e.key === 'Escape') dialog.close(); });
+    }
+    /** An abandoned dialog closes by itself, so the next customer finds the check. */
+    function keepOpen() {
+      clearTimeout(idleTimer);
+      if (dialog.open) idleTimer = setTimeout(() => dialog.close(), idleMs);
+    }
+    dialog.addEventListener('pointerdown', keepOpen);
+    dialog.addEventListener('keydown', keepOpen);
+    dialog.addEventListener('close', () => { clearTimeout(idleTimer); dialog.querySelector('iframe')?.remove(); });
+    document.getElementById('policy-close').addEventListener('click', () => dialog.close());
+    // A result must not stay hidden behind the policy.
+    el.addEventListener('verification-result', () => dialog.close());
   </script>
 </body>
 </html>

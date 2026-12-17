@@ -212,6 +212,34 @@ passed the format and key binding checks, even if the credential was then reject
 Results are stored in `compat.resultsFile`; in Docker, mount a volume at `/app/data`.
 They appear as a wallet × variant matrix and can be exported as Markdown or JSON.
 
+## Privacy policy
+
+If you run a verifier, you are the controller for the data it processes, so write your own privacy policy.
+[config/privacy.example.html](config/privacy.example.html) is a template in Finnish, Swedish and English that describes what the software does with data:
+
+1. `cp config/privacy.example.html public/privacy.html` (git-ignored), then fill in every `[[...]]` and follow the notes at the top of the file.
+   With Docker, mount it: `-v $PWD/public/privacy.html:/app/public/privacy.html:ro`.
+2. Set `policyUri` to its URL, e.g. `${PUBLIC_URL}/privacy.html`.
+
+If you publish your policy on another site, skip step 1 and set `policyUri` to that URL.
+
+The policy is linked from the Entity Configuration (with `federation`), where wallets can find it, and from the footers of the demo and integration pages.
+
+The kiosk page opens the policy in a dialog, so the kiosk never leaves the check. The dialog closes when a result arrives or after two minutes without use.
+For a policy on another site it closes five minutes after opening, because the kiosk can't tell whether someone is reading.
+
+If a policy on another site doesn't open in the dialog, that site doesn't allow other sites to frame it. Do one of these:
+
+- Change the site's headers: remove `X-Frame-Options` for the policy page and, to allow only your verifier, send
+  `Content-Security-Policy: frame-ancestors 'self' https://verifier.example.com`.
+- Copy the policy to this service as `public/privacy.html` and point `policyUri` to it. This also keeps links to other pages from working on the kiosk.
+- Set `kiosk.policyAsText: true` to show the policy's address as text instead of the dialog.
+
+Without `policyUri` there is no link. `federation.policyUri` overrides it in the Entity Configuration.
+
+Unless `publicUrl` is on localhost, the service logs a warning at startup if `policyUri` is missing, is not an https URL or is an example address,
+or if it points to a page of this service that doesn't exist or still has `[[...]]` placeholders. Policies on other sites are not fetched.
+
 ## Web component and kiosk page
 
 The service serves a dependency-free web component at `/verifier.js`, plus these pages:

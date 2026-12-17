@@ -6,6 +6,10 @@
 publicUrl: ${PUBLIC_URL:-http://localhost:8374}
 port: 8374
 
+# Your privacy policy: a page of this service (template: config/privacy.example.html) or a URL on another site.
+# Linked from the site pages and, with federation, from the Entity Configuration. The service warns at startup if it is missing.
+# policyUri: ${PUBLIC_URL}/privacy.html
+
 # OpenID Federation trust anchors. Issuers must have a valid trust chain to one of these.
 # A credential type can name its own anchors instead (trustAnchors in credential-types.json): the European
 # Disability Card is trusted only through https://disability-card-issuers.trustregistry.eu, and only for that card.
@@ -42,7 +46,7 @@ oid4vp:
 #   organizationName: Example Oy
 #   homepageUri: https://example.com
 #   logoUri: https://example.com/logo.png
-#   policyUri: https://example.com/privacy
+#   policyUri: https://example.com/privacy   # only if it differs from the top-level policyUri
 #   contacts: [support@example.com]
 #   metadataEntityTypes: [openid_credential_verifier, openid_relying_party]
 #   entityConfigurationTtlSeconds: 86400
@@ -73,6 +77,7 @@ kiosk:
   #   disability_assistance  only a card with the letter A (personal assistant or assistance animal)
   acceptedTypes: [pension, student, disability]
   resetAfterSeconds: 8
+  # policyAsText: true              # show the address of the privacy policy as text instead of opening it in a dialog
 
 # Service provider backends.
 apiClients:

@@ -320,6 +320,7 @@ describe('configuration', () => {
     await expect(normalizeConfig({ publicUrl: 'nope', trustAnchors: [], credentialTypes: [] })).rejects.toThrow(/publicUrl[\s\S]*credentialTypes[\s\S]*trustAnchors/);
     await expect(normalizeConfig({ publicUrl: PUBLIC_URL, trustAnchors: [{ entityId: TA }], credentialTypes: policies, apiClients: [{ id: 'x', apiKey: 'short' }] })).rejects.toThrow(/apiKey/);
     const c = await normalizeConfig({ publicUrl: PUBLIC_URL + '/', trustAnchors: [{ entityId: TA }], credentialTypes: policies });
+    expect(c.kiosk.policyAsText).toBe(false);
     expect(c).toMatchObject({ publicUrl: PUBLIC_URL, oid4vp: { clientIdPrefix: 'redirect_uri', requestMode: 'reference' }, kiosk: { enabled: false } });
   });
 });
