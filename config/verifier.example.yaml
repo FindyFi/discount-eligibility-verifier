@@ -45,7 +45,7 @@ oid4vp:
 #   requestSigningKey: ${REQUEST_SIGNING_KEY}   # private JWK; signs request objects, published in metadata
 #   organizationName: Example Oy
 #   homepageUri: https://example.com
-#   logoUri: https://example.com/logo.png
+#   logoUri: ${PUBLIC_URL}/logo.png    # shown by wallets; square PNG. The shipped one is a generic shield
 #   policyUri: https://example.com/privacy   # only if it differs from the top-level policyUri
 #   contacts: [support@example.com]
 #   metadataEntityTypes: [openid_credential_verifier, openid_relying_party]

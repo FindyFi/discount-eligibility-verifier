@@ -1,0 +1,5 @@
+<!-- Square logo for wallets (logoUri) and home screens. Full bleed with a wide margin, as they may crop it to a circle.
+     Regenerate with: rsvg-convert -w 512 -h 512 tools/logo.svg -o public/logo.png
+                      rsvg-convert -w 180 -h 180 tools/logo.svg -o public/apple-touch-icon.png
+     The browser icon is public/favicon.svg. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" fill="#0901b9"/><g transform="translate(100 100) scale(13)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5" stroke="#8de4fe"/></g></svg>

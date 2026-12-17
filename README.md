@@ -255,6 +255,9 @@ The pages carry Open Graph and Twitter card tags for link previews. Their absolu
 placeholder that the server replaces with `publicUrl` when it serves the HTML. The preview image
 `public/og-image.png` is rendered from `tools/og-image.svg` (see the command at the top of that file).
 
+The browser icon is `public/favicon.svg`. `public/logo.png` (from `tools/logo.svg`) is a square logo for wallets: set `federation.logoUri` to
+`${PUBLIC_URL}/logo.png`, or to your own logo.
+
 ```html
 <script type="module" src="https://verifier.example.com/verifier.js"></script>
 <credential-verifier session-id="…" session-token="…" lang="fi"></credential-verifier>

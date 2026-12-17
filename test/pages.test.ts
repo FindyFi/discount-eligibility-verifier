@@ -92,6 +92,15 @@ describe('site pages', () => {
     });
   });
 
+  it('serves the icons that the pages link to', async () => {
+    for (const page of ['/', '/integration.html', '/kiosk.html', '/compat.html']) {
+      const html = await (await app.request(page)).text();
+      const icons = [...html.matchAll(/<link rel="(?:icon|apple-touch-icon)" href="([^"]+)"/g)].map((m) => m[1]!);
+      expect(icons).toEqual(['favicon.svg', 'logo.png', 'apple-touch-icon.png']);
+      for (const icon of icons) expect((await app.request(`/${icon}`)).headers.get('content-type')).toMatch(/^image\/(svg\+xml|png)/);
+    }
+  });
+
   it('serves the preview image unchanged', async () => {
     const res = await app.request('/og-image.png');
     expect(res.headers.get('content-type')).toBe('image/png');
