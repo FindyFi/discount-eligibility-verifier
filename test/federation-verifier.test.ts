@@ -96,6 +96,19 @@ describe('verifier entity configuration', () => {
     expect(ec.jwks.keys[0].d).toBeUndefined();
   });
 
+  it('publishes the organisation and information pages when configured', async () => {
+    const metadata = async () => JSON.parse(Buffer.from((await (await app.request('/.well-known/openid-federation')).text()).split('.')[1]!, 'base64url').toString()).metadata;
+    for (const md of Object.values(await metadata())) {
+      expect(md).not.toHaveProperty('organization_uri');
+      expect(md).not.toHaveProperty('information_uri');
+    }
+    await setup({ config: { federation: { federationKey, requestSigningKey, organizationUri: 'https://organisation.test', informationUri: VERIFIER } } });
+    const md = await metadata();
+    expect(md.federation_entity).toMatchObject({ organization_uri: 'https://organisation.test', information_uri: VERIFIER });
+    expect(md.openid_credential_verifier).toMatchObject({ information_uri: VERIFIER });
+    expect(md.openid_relying_party).toMatchObject({ information_uri: VERIFIER });
+  });
+
   it('is not served when federation is not configured', async () => {
     await setup({ config: { federation: undefined } });
     expect((await app.request('/.well-known/openid-federation')).status).toBe(404);

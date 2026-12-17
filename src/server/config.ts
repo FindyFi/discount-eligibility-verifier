@@ -40,6 +40,11 @@ export interface FederationConfig {
   metadataEntityTypes: string[];
   organizationName?: string;
   logoUri?: string;
+  /** Web page of the organisation that runs the verifier (organization_uri). */
+  organizationUri?: string;
+  /** Page with more information about the verifier for its users (information_uri). */
+  informationUri?: string;
+  /** Published as homepage_uri, which OpenID Federation 1.0 no longer defines: prefer organizationUri and informationUri. */
   homepageUri?: string;
   /** Privacy policy in the Entity Configuration (default: the top-level policyUri). */
   policyUri?: string;
@@ -164,6 +169,8 @@ export async function normalizeConfig(raw: Record<string, any>, baseDir = proces
       metadataEntityTypes: Array.isArray(f.metadataEntityTypes) && f.metadataEntityTypes.length ? f.metadataEntityTypes : ['openid_credential_verifier', 'openid_relying_party'],
       organizationName: f.organizationName,
       logoUri: f.logoUri,
+      organizationUri: optionalUri(f.organizationUri),
+      informationUri: optionalUri(f.informationUri),
       homepageUri: f.homepageUri,
       policyUri: optionalUri(f.policyUri) ?? optionalUri(raw.policyUri),
       contacts: f.contacts,

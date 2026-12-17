@@ -44,7 +44,8 @@ oid4vp:
 #   federationKey: ${FEDERATION_KEY}   # private JWK; register its public part at the trust anchor
 #   requestSigningKey: ${REQUEST_SIGNING_KEY}   # private JWK; signs request objects, published in metadata
 #   organizationName: Example Oy
-#   homepageUri: https://example.com
+#   organizationUri: https://example.com   # web page of your organisation
+#   informationUri: ${PUBLIC_URL}      # page about this service for its users
 #   logoUri: ${PUBLIC_URL}/logo.png    # shown by wallets; square PNG. The shipped one is a generic shield
 #   policyUri: https://example.com/privacy   # only if it differs from the top-level policyUri
 #   contacts: [support@example.com]
