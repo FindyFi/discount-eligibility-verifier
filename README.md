@@ -204,7 +204,8 @@ The server records the outcome and protocol diagnostics:
 - the key binding `aud` and `typ`
 - any wallet error
 
-Claim values are never recorded.
+The credential and its claims are not recorded. If the credential was rejected, though, the recorded reason can include the value of the claim
+that failed, such as an expiry date. Check the reasons before sharing the results.
 
 The verdict separates protocol compatibility from the credential's own result. **works** means the presentation
 passed the format and key binding checks, even if the credential was then rejected, for example by issuer trust.
